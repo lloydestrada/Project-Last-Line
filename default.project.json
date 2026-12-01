@@ -4,17 +4,33 @@
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
-      "$path": "src/shared"
+      "$path": "src/shared",
+      "Remotes": {
+        "$className": "Folder",
+        "LobbyRemote": {
+          "$className": "RemoteEvent"
+        }
+      }
     },
     "ReplicatedFirst": {
       "$path": "src/replicatedfirst"
     },
     "ServerScriptService": {
-      "$path": "src/server"
+      "Services": {
+        "$path": "src/server/Services"
+      },
+      "Server": {
+        "$path": "src/server/Server.server.luau"
+      }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {
-        "$path": "src/client"
+        "Controllers": {
+          "$path": "src/client/Controllers"
+        },
+        "Client": {
+          "$path": "src/client/Client.client.luau"
+        }
       }
     }
   }

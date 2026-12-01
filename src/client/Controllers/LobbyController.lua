@@ -151,10 +151,6 @@ local function createInterface()
 end
 
 local STATION_DETAILS = {
-	MatchBay1 = "LOBBY BAY 01",
-	MatchBay2 = "LOBBY BAY 02",
-	MatchBay3 = "LOBBY BAY 03",
-	MatchBay4 = "LOBBY BAY 04",
 	SummoningStation = "SUMMON TURRETS",
 	ShopStation = "SHOP & REWARDS",
 }

@@ -1410,6 +1410,71 @@ local function buildTruckYard(lobby)
 	end
 end
 
+-- Entry shutter plus rear glass for one bay. BayService toggles the shutter: it is only
+-- solid while the bay is taken, and never collides with the player who owns the bay.
+local function buildBayLock(model, def, bx)
+	local name = def.name
+
+	local barrier = part(
+		model,
+		name .. "_Barrier",
+		v3(24, 11, 0.6),
+		v3(bx, 5.8, DEPOT.mouthZ - 0.1),
+		def.color,
+		Enum.Material.Neon,
+		{ CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Transparency = 1 }
+	)
+	for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
+		local gui = Instance.new("SurfaceGui")
+		gui.Name = "Lock" .. face.Name
+		gui.Face = face
+		gui.Enabled = false
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 30
+		gui.LightInfluence = 0
+		gui.Parent = barrier
+
+		local title = Instance.new("TextLabel")
+		title.Name = "Title"
+		title.BackgroundTransparency = 1
+		title.Size = UDim2.fromScale(0.8, 0.3)
+		title.Position = UDim2.fromScale(0.1, 0.2)
+		title.Text = "BAY IN USE"
+		title.TextColor3 = COLORS.White
+		title.TextScaled = true
+		title.Font = Enum.Font.GothamBlack
+		title.Parent = gui
+
+		local sub = Instance.new("TextLabel")
+		sub.Name = "Subtitle"
+		sub.BackgroundTransparency = 1
+		sub.Size = UDim2.fromScale(0.84, 0.34)
+		sub.Position = UDim2.fromScale(0.08, 0.52)
+		sub.TextWrapped = true
+		sub.Text = ""
+		sub.TextColor3 = COLORS.White
+		sub.TextScaled = true
+		sub.Font = Enum.Font.GothamBold
+		sub.Parent = gui
+	end
+
+	-- clear panel at the truck end: keeps the hangar sealed while the truck stays visible
+	part(
+		model,
+		name .. "_RearGlass",
+		v3(24, 13.2, 0.3),
+		v3(bx, 6.9, DEPOT.outerZ + 0.2),
+		def.color,
+		Enum.Material.Glass,
+		{ Transparency = 0.88, CanQuery = false, CastShadow = false }
+	)
+
+	model:SetAttribute("CenterX", bx)
+	model:SetAttribute("MouthZ", DEPOT.mouthZ)
+	model:SetAttribute("BackZ", DEPOT.outerZ)
+	model:SetAttribute("Occupied", false)
+end
+
 local function buildMatchBays(lobby)
 	local structure = Instance.new("Folder")
 	structure.Name = "MatchDepotStructure"
@@ -1492,6 +1557,7 @@ local function buildMatchBays(lobby)
 		)
 		trigger:SetAttribute("StationId", def.name)
 		trigger:SetAttribute("BayIndex", index)
+		buildBayLock(model, def, bx)
 
 		model.WorldPivot = CFrame.new(bx, 3, -50)
 	end
