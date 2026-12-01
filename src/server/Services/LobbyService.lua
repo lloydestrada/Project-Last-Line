@@ -19,6 +19,7 @@ local lobbies = {} -- [bayIndex] = lobby
 local playerLobby = {} -- [player] = lobby
 local remote = nil
 local initialized = false
+local launchHandlers = nil -- { CanLaunch = fn(lobby) -> ok, reason, Launch = fn(lobby, members) }
 
 local function getBay(index)
 	local folder = Workspace:FindFirstChild("GeneratedLobby")
@@ -189,6 +190,24 @@ local function join(player, lobby)
 	return true
 end
 
+-- Hands the squad to the match launcher. The bay is released first so BayService evicts
+-- everyone cleanly before they are moved into the arena.
+local function launchLobby(lobby)
+	local members = table.clone(lobby.Members)
+	lobby.Launched = true
+	BayService.CloseLobby(lobby.Bay)
+
+	local ok, err = pcall(launchHandlers.Launch, lobby, members)
+	if not ok then
+		warn("LobbyService: match launch failed: " .. tostring(err))
+		for _, member in ipairs(members) do
+			if member.Parent then
+				toast(member, "Couldn't start the match. Please try again.")
+			end
+		end
+	end
+end
+
 local function startCountdown(lobby)
 	lobby.State = "STARTING"
 	broadcast(lobby)
@@ -207,7 +226,12 @@ local function startCountdown(lobby)
 			return
 		end
 
-		-- placeholder: the squad is not teleported to a match yet
+		if launchHandlers then
+			launchLobby(lobby)
+			return
+		end
+
+		-- placeholder when no match launcher is registered: the squad is not teleported
 		lobby.Countdown = nil
 		lobby.State = "OPEN"
 		for _, member in ipairs(lobby.Members) do
@@ -269,6 +293,13 @@ local function onAction(player, action, data)
 		end
 	elseif action == "Start" then
 		if isHost and lobby.State == "OPEN" then
+			if launchHandlers then
+				local canLaunch, reason = launchHandlers.CanLaunch(lobby)
+				if not canLaunch then
+					toast(player, reason)
+					return
+				end
+			end
 			startCountdown(lobby)
 		end
 	elseif action == "Close" or action == "Leave" then
@@ -307,7 +338,9 @@ local function onLobbyClosed(index, lobby)
 	for _, member in ipairs(lobby.Members) do
 		playerLobby[member] = nil
 		if member.Parent then
-			if member == lobby.Host then
+			if lobby.Launched then
+				remote:FireClient(member, "Closed", "Deploying to the Last House...")
+			elseif member == lobby.Host then
 				remote:FireClient(member, "Closed")
 			else
 				remote:FireClient(member, "Closed", "The host closed the lobby")
@@ -325,6 +358,10 @@ local function onLobbyClosed(index, lobby)
 			end
 		end
 	end
+end
+
+function LobbyService.SetLaunchHandlers(canLaunch, launch)
+	launchHandlers = { CanLaunch = canLaunch, Launch = launch }
 end
 
 function LobbyService.Initialize()

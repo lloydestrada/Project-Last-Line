@@ -9,6 +9,12 @@
         "$className": "Folder",
         "LobbyRemote": {
           "$className": "RemoteEvent"
+        },
+        "ArenaRemote": {
+          "$className": "RemoteEvent"
+        },
+        "PlacementRemote": {
+          "$className": "RemoteFunction"
         }
       }
     },

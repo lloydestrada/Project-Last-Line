@@ -5,65 +5,21 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local TurretConfig = require(ReplicatedStorage.Config.TurretConfig)
+local TurretModels = require(ReplicatedStorage.Modules.TurretModels)
 
 --[[
-	Example turret. Builds a placeholder model, turns toward the nearest zombie in range,
-	and fires hitscan shots that damage the zombie's Humanoid.
-	Zombies are found by the "Zombie" CollectionService tag.
+	Turrets. Each one turns toward the nearest zombie in range and fires hitscan shots that
+	damage the zombie's Humanoid. The model comes from TurretModels (shared with the client's
+	placement ghost). Zombies are found by the "Zombie" CollectionService tag.
 ]]
 local TurretService = {}
 
 local ZOMBIE_TAG = "Zombie"
-local GUNMETAL = Color3.fromRGB(31, 33, 38)
-local DARK = Color3.fromRGB(12, 12, 14)
-local BARREL_COUNT = 6
-local BARREL_LENGTH = 3
 local MUZZLE_DISTANCE = 4.5
-local HEAD_HEIGHT = 3.5
 local AIM_TOLERANCE = 0.98 -- dot product that counts as on target
 local TRACER_LIFETIME = 0.05
 
 local turrets = {}
-
-local function createPart(parent, name, size, cframe, color)
-	local part = Instance.new("Part")
-	part.Name = name
-	part.Size = size
-	part.CFrame = cframe
-	part.Color = color
-	part.Material = Enum.Material.Metal
-	part.Anchored = true
-	part.Parent = parent
-	return part
-end
-
-local function buildTurret(position)
-	local model = Instance.new("Model")
-	model.Name = "OdinTurret"
-
-	createPart(model, "Base", Vector3.new(4, 1, 4), CFrame.new(position + Vector3.new(0, 0.5, 0)), GUNMETAL)
-	createPart(model, "Pedestal", Vector3.new(2, 2, 2), CFrame.new(position + Vector3.new(0, 2, 0)), DARK)
-
-	local head = Instance.new("Model")
-	head.Name = "Head"
-	head.Parent = model
-	local housing = createPart(head, "Housing", Vector3.new(2, 1.6, 3), CFrame.new(position + Vector3.new(0, HEAD_HEIGHT, 0)), GUNMETAL)
-	head.PrimaryPart = housing
-
-	for i = 0, BARREL_COUNT - 1 do
-		local angle = 2 * math.pi * i / BARREL_COUNT
-		local barrel = createPart(
-			head,
-			"Barrel" .. i,
-			Vector3.new(BARREL_LENGTH, 0.36, 0.36),
-			housing.CFrame * CFrame.new(0.35 * math.cos(angle), 0.35 * math.sin(angle), -BARREL_LENGTH / 2 - 1.5) * CFrame.Angles(0, math.pi / 2, 0),
-			DARK
-		)
-		barrel.Shape = Enum.PartType.Cylinder
-	end
-
-	return model, head
-end
 
 local function isAlive(zombie)
 	local humanoid = zombie.Parent and zombie:FindFirstChildOfClass("Humanoid")
@@ -132,7 +88,7 @@ local function updateTurret(turret, dt)
 	end
 
 	turret.Cooldown = 1 / config.FireRate
-	local muzzle = (aimed * CFrame.new(0, 0, -MUZZLE_DISTANCE)).Position
+	local muzzle = (aimed * CFrame.new(0, 0, -MUZZLE_DISTANCE * turret.Scale)).Position
 	target:FindFirstChildOfClass("Humanoid"):TakeDamage(config.Damage)
 	spawnTracer(muzzle, target.HumanoidRootPart.Position)
 end
@@ -148,14 +104,19 @@ local function step(dt)
 	end
 end
 
--- Places a turret on the ground at `position`. Returns the turret's model.
-function TurretService.Deploy(position, config)
-	local model, head = buildTurret(position)
-	model.Parent = Workspace
+-- Places a turret standing on the ground at `position`. Returns the turret's model.
+function TurretService.Deploy(position, config, parent)
+	config = config or TurretConfig.Odin
+	local scale = config.Scale or 1
+
+	local model, head = TurretModels.Build(config)
+	model:PivotTo(CFrame.new(position + Vector3.new(0, 0.5 * scale, 0)))
+	model.Parent = parent or Workspace
 	table.insert(turrets, {
 		Model = model,
 		Head = head,
-		Config = config or TurretConfig.Odin,
+		Config = config,
+		Scale = scale,
 		Target = nil,
 		Cooldown = 0,
 	})
